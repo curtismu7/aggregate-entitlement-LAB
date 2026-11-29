@@ -1,10 +1,14 @@
 import React from "react";
+import { savedVertical } from "../story/StoryPanel.jsx";
 
 // Teaching content for the Entitled listing page: what an MCP aggregate is, the six checks a tool has to pass, guided
 // steps and a glossary. Mock examples are names from the lab's invented members (crm, bill, wiki); nothing here is a
 // Ping format, and the behaviour is a Ping release claim (2026-11-02), listing and cap measured on gateway v1.261106 (2026-11-08), access by caller measured per aggregate (2026-11-09), per-tool filtering per caller UNVERIFIED on our tenant until Real measures it.
 
 export function Intro({ real }) {
+  // The airline pack names a customer; Bank and Generic carry no brand, so their line stays as it was.
+  const vertical = savedVertical();
+  const brand = vertical.id === "airlines" ? vertical.displayName : null;
   return (
     <section className="card gwl__intro" aria-labelledby="gwl-what">
       <h3 id="gwl-what">What this page shows</h3>
@@ -14,7 +18,7 @@ export function Intro({ real }) {
       <p className="gwl__mode" data-testid="gwl-mode">
         {real
           ? <><strong>You are in Real:</strong> the page asks your gateway's aggregate apps (from <code>AGG_ENT_GW_*</code> settings) with your agent keys, and shows what the gateway really lists and refuses.</>
-          : <><strong>You are in Mock:</strong> a simulation in this app with three invented members (crm, bill, wiki) and three callers. Nothing leaves this computer. Switch the header to Real to measure a real gateway.</>}
+          : <><strong>You are in Mock:</strong> a simulation in this app{brand ? <> of an {brand} (a fictional airline) gateway,</> : null} with three invented members (crm, bill, wiki) and three callers. Nothing leaves this computer. Switch the header to Real to measure a real gateway.</>}
       </p>
     </section>
   );

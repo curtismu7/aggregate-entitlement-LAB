@@ -32,6 +32,22 @@ describe("Entitled listing: learning in Mock", () => {
     expect(active()).toEqual([]);
   });
 
+  it("the Mock line names the customer: AirGuard Airlines by default, no airline name in the Bank and Generic packs", async () => {
+    const user = userEvent.setup();
+    await openPage(user);
+    expect(await screen.findByTestId("gwl-mode")).toHaveTextContent("a simulation in this app of an AirGuard Airlines (a fictional airline) gateway, with three invented members (crm, bill, wiki)");
+    cleanup();
+    for (const id of ["banking", "generic"]) {
+      localStorage.setItem("aggentitlement.story.vertical", id);
+      render(<App />);
+      await user.click(await screen.findByRole("link", { name: "Entitled listing" }));
+      const line = await screen.findByTestId("gwl-mode");
+      expect(line).toHaveTextContent("a simulation in this app with three invented members (crm, bill, wiki)");
+      expect(line.textContent).not.toMatch(/AirGuard|airline/i);
+      cleanup();
+    }
+  });
+
   it("each guided step lands on the check it teaches", async () => {
     const user = userEvent.setup();
     await openPage(user);

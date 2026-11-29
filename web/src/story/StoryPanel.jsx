@@ -82,9 +82,14 @@ export default function StoryPanel() {
 }
 
 
+/** The vertical the Stories page last saved (the airline when none or an unknown id). */
+export function savedVertical() {
+  return verticalById((() => { try { return localStorage.getItem(KEYS.vertical); } catch { return null; } })() || DEFAULT_VERTICAL);
+}
+
 /** The page's stories flattened into TalkTrackDialog steps (owner 2026-11-17: one pop-out talk track per page). */
 export function pageTalkSteps() {
-  const vertical = verticalById((() => { try { return localStorage.getItem(KEYS.vertical); } catch { return null; } })() || DEFAULT_VERTICAL);
+  const vertical = savedVertical();
   return STORIES.flatMap((raw) => {
     const story = fillAll(raw, vertical);
     return [
