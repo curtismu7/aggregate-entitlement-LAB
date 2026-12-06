@@ -7,8 +7,12 @@ export default function FinalTopMenu(props) {
   const root = useRef(null);
   const returnFocus = useRef(false);
   const reconcileRef = useRef(null);
+  const focusFrame = useRef(null);
   const [open, setOpen] = useState(false);
   const [phone, setPhone] = useState(() => window.matchMedia?.("(max-width: 599.98px)").matches || false);
+  const sheetControls = (sheet) => [...(sheet?.querySelectorAll("a[href],button:not([disabled])") || [])]
+    .filter((item) => !item.closest("[inert]") && item.getClientRects().length && getComputedStyle(item).visibility !== "hidden");
+  const inSheet = (node, sheet) => node instanceof Element && [...sheet.querySelectorAll("*")].includes(node);
 
   reconcileRef.current = () => {
     const el = root.current;
@@ -41,6 +45,10 @@ export default function FinalTopMenu(props) {
     } else if (!sheet && returnFocus.current) {
       button?.focus();
       returnFocus.current = false;
+    if (focusFrame.current !== null) {
+      cancelAnimationFrame(focusFrame.current);
+      focusFrame.current = null;
+    }
     }
   };
 
@@ -61,6 +69,9 @@ export default function FinalTopMenu(props) {
     return () => observer.disconnect();
   }, []);
   useLayoutEffect(() => reconcileRef.current(), [phone, open]);
+  useLayoutEffect(() => () => {
+    if (focusFrame.current !== null) cancelAnimationFrame(focusFrame.current);
+  }, []);
 
   return (
     <span className="final-top-menu" ref={root} data-phone={phone}
@@ -71,9 +82,24 @@ export default function FinalTopMenu(props) {
         const lockedReal = event.target.closest('[data-testid="mode-real"][aria-disabled="true"]');
         if (lockedReal) props.mode?.onChange("real");
         if (event.target.closest('[data-testid="menu-button"]')) {
+          if (focusFrame.current !== null) {
+            cancelAnimationFrame(focusFrame.current);
+            focusFrame.current = null;
+          }
           const sheet = root.current?.querySelector('[data-testid="menu-sheet"]');
           setOpen(!sheet);
           if (sheet) returnFocus.current = true;
+          else {
+            // TopMenu owns the sheet mount. Enter it after its React commit;
+            // a parent layout effect does not run for child-only state.
+            focusFrame.current = requestAnimationFrame(() => {
+              const mounted = root.current?.querySelector('[data-testid="menu-sheet"]');
+              const active = mounted && !mounted.hasAttribute("inert") && mounted.getAttribute("aria-hidden") === "false";
+              const match = window.matchMedia?.("(max-width: 599.98px)");
+              if (active && match?.matches) sheetControls(mounted)[0]?.focus();
+              focusFrame.current = null;
+            });
+          }
         }
       }}
       onClick={(event) => {
@@ -100,9 +126,11 @@ export default function FinalTopMenu(props) {
           }
         }
         if (event.key === "Tab" && activeSheet) {
-          const items = [...sheet.querySelectorAll("a[href],button:not([disabled])")].filter((item) => !item.closest("[inert]") && item.getClientRects().length && getComputedStyle(item).visibility !== "hidden");
-          if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1)?.focus(); }
-          else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0]?.focus(); }
+          const items = sheetControls(sheet);
+          const active = document.activeElement;
+          const button = root.current?.querySelector('[data-testid="menu-button"]');
+          if (event.shiftKey && (active === items[0] || active === button || !inSheet(active, sheet))) { event.preventDefault(); items.at(-1)?.focus(); }
+          else if (!event.shiftKey && (active === items.at(-1) || active === button || !inSheet(active, sheet))) { event.preventDefault(); items[0]?.focus(); }
         }
       }}
     >

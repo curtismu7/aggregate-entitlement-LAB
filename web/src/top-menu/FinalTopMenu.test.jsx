@@ -104,6 +104,20 @@ describe("frozen final shell adaptation", () => {
     await waitFor(() => expect(screen.queryByTestId("menu-sheet")).not.toBeInTheDocument());
   });
 
+  it("restores Menu focus after a queued opening frame is cancelled by immediate close", async () => {
+    resize(true);
+    const callbacks = new Map();
+    vi.stubGlobal("requestAnimationFrame", vi.fn((callback) => { callbacks.set(callback.length + callbacks.size, callback); return callbacks.size; }));
+    vi.stubGlobal("cancelAnimationFrame", vi.fn());
+    mount();
+    const trigger = screen.getByTestId("menu-button");
+    await userEvent.click(trigger);
+    await screen.findByTestId("menu-sheet");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("menu-sheet")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
+  });
+
   it("keeps View Escape working when no phone sheet is active", async () => {
     mount();
     await screen.findByTestId("shelf-link");
@@ -120,19 +134,23 @@ describe("frozen final shell adaptation", () => {
     const trigger = screen.getByTestId("menu-button");
     await userEvent.click(trigger);
     const sheet = await screen.findByTestId("menu-sheet");
-    const first = sheet.querySelector(".shell-nav a");
-    const last = [...sheet.querySelectorAll("a[href],button:not([disabled])")].at(-1);
-    first.focus();
-    expect(document.activeElement).toBe(first);
+    const items = [...sheet.querySelectorAll("a[href],button:not([disabled])")];
+    const first = items[0];
+    const last = items.at(-1);
     await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
-    expect(document.activeElement).toBe(last);
+    expect(last).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(items.at(-2)).toHaveFocus();
     await userEvent.keyboard("{Tab}");
-    expect(document.activeElement).toBe(first);
+    expect(last).toHaveFocus();
     await userEvent.keyboard("{Tab}");
-    expect(document.activeElement).toBe(sheet.querySelectorAll(".shell-nav a")[1]);
-    last.focus();
+    expect(first).toHaveFocus();
     await userEvent.keyboard("{Tab}");
-    expect(document.activeElement).toBe(first);
+    expect(items[1]).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(first).toHaveFocus();
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(last).toHaveFocus();
     expect(trigger).not.toHaveFocus();
     await userEvent.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByTestId("menu-sheet")).not.toBeInTheDocument());
