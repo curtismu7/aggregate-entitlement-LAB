@@ -88,15 +88,19 @@ export default function FinalTopMenu(props) {
       }}
       onKeyDownCapture={(event) => {
         const sheet = root.current?.querySelector('[data-testid="menu-sheet"]');
+        const activeSheet = phone && sheet && !sheet.hasAttribute("inert") && sheet.getAttribute("aria-hidden") === "false";
         if (event.key === "Escape" && sheet) {
-          event.preventDefault();
-          event.stopPropagation();
-          returnFocus.current = true;
+          // A desktop-hidden copy must not swallow Escape from Release Notes or
+          // View. Reconcile it without cancelling the event those dialogs own.
+          returnFocus.current = Boolean(activeSheet);
           root.current?.querySelector('[data-testid="menu-button"]')?.click();
+          if (activeSheet) {
+            event.preventDefault();
+            event.stopPropagation();
+          }
         }
-        if (event.key === "Tab" && phone && sheet) {
-          const button = root.current?.querySelector('[data-testid="menu-button"]');
-          const items = [...sheet.querySelectorAll("a[href],button:not([disabled])"), button].filter(Boolean);
+        if (event.key === "Tab" && activeSheet) {
+          const items = [...sheet.querySelectorAll("a[href],button:not([disabled])")].filter((item) => !item.closest("[inert]") && item.getClientRects().length && getComputedStyle(item).visibility !== "hidden");
           if (event.shiftKey && document.activeElement === items[0]) { event.preventDefault(); items.at(-1)?.focus(); }
           else if (!event.shiftKey && document.activeElement === items.at(-1)) { event.preventDefault(); items[0]?.focus(); }
         }

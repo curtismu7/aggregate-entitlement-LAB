@@ -9,13 +9,16 @@ const listeners = new Set();
 beforeEach(() => {
   compact = false;
   listeners.clear();
+  // JSDOM has no layout. Production Chromium verifies actual visibility below
+  // in the conversion evidence; these tests exercise the keyboard state logic.
+  vi.spyOn(HTMLElement.prototype, "getClientRects").mockReturnValue([{}]);
   Object.defineProperty(window, "matchMedia", { configurable: true, value: vi.fn(() => ({
     get matches() { return compact; }, addEventListener: (_, fn) => listeners.add(fn), removeEventListener: (_, fn) => listeners.delete(fn),
   })) });
   globalThis.fetch = vi.fn(() => Promise.resolve({ ok: true, json: () => Promise.resolve({ shelfUrl: "https://shelf.example" }) }));
   window.location.hash = "";
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const resize = (phone) => { compact = phone; act(() => listeners.forEach((fn) => fn())); };
 
 function mount() {
@@ -24,6 +27,7 @@ function mount() {
     theme={{ value: "light", onChange: vi.fn() }}
     fontSize={{ value: "M", onChange: vi.fn() }}
     present={{ active: false, onToggle: vi.fn() }}
+    version="v0.1.0"
     shelfUrl="https://shelf.example"
   ><nav className="shell-nav" aria-label="Pages"><a href="#one">One</a><a href="#two">Two</a></nav></FinalTopMenu>);
 }
@@ -76,12 +80,63 @@ describe("frozen final shell adaptation", () => {
     await waitFor(() => expect(sheet).toHaveAttribute("aria-hidden", "false"));
     await waitFor(() => expect(sheet).not.toHaveAttribute("inert"));
     await waitFor(() => expect(sheet).toHaveAttribute("aria-modal", "true"));
+    expect(sheet.querySelectorAll('[inert] a, [inert] button')).toHaveLength(0);
     sheet.querySelector("a").focus();
     resize(false);
     await waitFor(() => expect(sheet).toHaveAttribute("inert"));
     expect(sheet).toHaveAttribute("aria-hidden", "true");
     expect(document.activeElement).toBe(document.querySelector('.top-menu__row [data-testid="mode-mock"]'));
     expect(document.body).not.toHaveAttribute("inert");
+  });
+
+  it("lets Release Notes receive Escape after an open phone sheet becomes desktop-hidden", async () => {
+    resize(true);
+    mount();
+    await screen.findByTestId("shelf-link");
+    await userEvent.click(screen.getByTestId("menu-button"));
+    await screen.findByTestId("menu-sheet");
+    resize(false);
+    await waitFor(() => expect(screen.getByTestId("menu-sheet")).toHaveAttribute("inert"));
+    await userEvent.click(screen.getByTestId("version"));
+    await waitFor(() => expect(screen.getByTestId("release-notes")).toBeInTheDocument());
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("release-notes")).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId("menu-sheet")).not.toBeInTheDocument());
+  });
+
+  it("keeps View Escape working when no phone sheet is active", async () => {
+    mount();
+    await screen.findByTestId("shelf-link");
+    await userEvent.click(screen.getByTestId("view-menu"));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("view-pop")).not.toBeInTheDocument());
+    expect(document.activeElement).toBe(screen.getByTestId("view-menu"));
+  });
+
+  it("traps forward and backward Tab only between visible phone sheet controls", async () => {
+    resize(true);
+    mount();
+    await screen.findByTestId("shelf-link");
+    const trigger = screen.getByTestId("menu-button");
+    await userEvent.click(trigger);
+    const sheet = await screen.findByTestId("menu-sheet");
+    const first = sheet.querySelector(".shell-nav a");
+    const last = [...sheet.querySelectorAll("a[href],button:not([disabled])")].at(-1);
+    first.focus();
+    expect(document.activeElement).toBe(first);
+    await userEvent.keyboard("{Shift>}{Tab}{/Shift}");
+    expect(document.activeElement).toBe(last);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(first);
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(sheet.querySelectorAll(".shell-nav a")[1]);
+    last.focus();
+    await userEvent.keyboard("{Tab}");
+    expect(document.activeElement).toBe(first);
+    expect(trigger).not.toHaveFocus();
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(screen.queryByTestId("menu-sheet")).not.toBeInTheDocument());
+    expect(trigger).toHaveFocus();
   });
 
   it("reopens after Menu closes the sheet", async () => {
