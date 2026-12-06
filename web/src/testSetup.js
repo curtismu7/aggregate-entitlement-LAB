@@ -1,4 +1,5 @@
 import "@testing-library/jest-dom/vitest";
+import { afterEach } from "vitest";
 
 // React Flow measures the DOM; jsdom has no layout, so give it the few browser APIs it reads.
 class RO { observe() {} unobserve() {} disconnect() {} }
@@ -8,6 +9,9 @@ Object.defineProperties(HTMLElement.prototype, {
   offsetWidth: { configurable: true, get() { return 200; } },
   offsetHeight: { configurable: true, get() { return 80; } },
 });
+
+// The shared modal is once per mode per browser session, not once per jsdom test.
+afterEach(() => { try { sessionStorage.clear(); } catch { /* storage may be blocked */ } });
 
 // Some Node versions expose a half-working global localStorage that shadows jsdom's; use a plain in-memory one.
 if (typeof globalThis.localStorage?.clear !== "function") {

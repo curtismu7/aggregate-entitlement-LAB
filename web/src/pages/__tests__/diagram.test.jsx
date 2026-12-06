@@ -80,7 +80,8 @@ describe("Limits page and theme", () => {
     mockServer({ "GET /api/rules": () => ({ limits: [{ id: "rug-pull", text: "Rug-pulls after the scan." }], rules: [{ id: "MT-HI-001", severity: "high", kind: "hidden-instruction", title: "Instruction tag" }] }) });
     const user = userEvent.setup();
     render(<App />);
-    await user.selectOptions(await screen.findByLabelText("Theme"), "dark");
+    await user.click(await screen.findByTestId("view-menu"));
+    await user.click(screen.getByTestId("view-theme-dark"));
     expect(document.documentElement.getAttribute("data-theme")).toBe("dark");
     await user.click(screen.getByRole("link", { name: "Limits" }));
     expect(await screen.findByText("Rug-pulls after the scan.")).toBeInTheDocument();

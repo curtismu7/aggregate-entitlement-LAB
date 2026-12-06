@@ -61,6 +61,18 @@ test('private hostnames fail unless allowlisted', () => {
   assert.equal(repo({ 'server/config.js': "url: 'https://ok.ping-devops.com'\n" }).run(), 0);
 });
 
+test('a deleted tracked file is not scanned as working-tree content', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'forbidden-deleted-source-'));
+  fs.mkdirSync(path.join(root, 'scripts'));
+  fs.writeFileSync(path.join(root, 'scripts/forbidden-allowlist.json'), JSON.stringify({ hosts: [], uuids: [] }));
+  const out = [], err = [];
+  assert.equal(main({
+    env: {}, root, trackedFiles: ['web/src/top-menu/top-menu.css.sha256'],
+    out: (line) => out.push(line), err: (line) => err.push(line),
+  }), 0);
+  assert.deepEqual(err, []);
+});
+
 test('binary files are skipped', () => {
   const t = repo({ 'x.bin': 'abc\0 acme-pf.ping-devops.com' });
   assert.equal(t.run(), 0);

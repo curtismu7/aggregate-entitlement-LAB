@@ -62,7 +62,10 @@ export function main({ env = process.env, root, trackedFiles, fsImpl = fs, out =
     return 1;
   }
   const allowlist = JSON.parse(fsImpl.readFileSync(path.join(root, 'scripts', 'forbidden-allowlist.json'), 'utf8'));
-  const findings = scan({ files: trackedFiles, read: (f) => fsImpl.readFileSync(path.join(root, f)), forbidden: forbidden.strings, allowlist });
+  // During a conversion a tracked duplicate pin may already be deleted but not
+  // yet staged. A scan is verification of files still present, never a revert.
+  const presentFiles = trackedFiles.filter((f) => fsImpl.existsSync(path.join(root, f)));
+  const findings = scan({ files: presentFiles, read: (f) => fsImpl.readFileSync(path.join(root, f)), forbidden: forbidden.strings, allowlist });
   for (const f of findings) err(`${f.file}:${f.line}  ${f.rule}  ${f.detail}`);
   if (findings.length) { err(`${findings.length} finding(s). Remove them, or (host/UUID only) add an allowlist entry with a reason.`); return 1; }
   out(`check-forbidden-strings: ok (${trackedFiles.length} files${forbidden.configured ? `, ${forbidden.strings.length} forbidden strings` : ''})`);
