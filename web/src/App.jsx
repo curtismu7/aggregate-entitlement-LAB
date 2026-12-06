@@ -1,8 +1,9 @@
 import React, { useCallback, useEffect, useState } from "react";
-import ShelfLink from "./components/ShelfLink.jsx";
 import VerifyMark from "./components/VerifyMark.jsx";
 import { get, post } from "./lib/api.js";
-import TopMenu, { applyFontSize } from "./top-menu/TopMenu.jsx";
+import FinalTopMenu from "./top-menu/FinalTopMenu.jsx";
+import { applyFontSize } from "./top-menu/TopMenu.jsx";
+import ModeModal from "./mode-modal/ModeModal.jsx";
 import TalkTrackDialog from "./talk-track/TalkTrackDialog.jsx";
 import HelpDialog from "./help-dialog/HelpDialog.jsx";
 import { HELP_SECTIONS } from "./helpContent";
@@ -61,12 +62,7 @@ function Shell() {
           <h1>Aggregate entitlement lab</h1>
           <span className={`shell-badge${source === "real" ? " shell-badge--real" : ""}`} data-testid="mode-badge">{source === "real" ? "Real" : "Mock"}</span>
         </span>
-        <nav className="shell-nav" aria-label="Pages">
-          {PAGES.map(([id, label]) => (
-            <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined} onClick={(e) => { e.preventDefault(); setPage(id); }}>{label}</a>
-          ))}
-        </nav>
-        <TopMenu
+        <FinalTopMenu
           mode={{ value: source === "real" ? "real" : "mock", onChange: chooseMode, realAvailable: modeInfo?.realAvailable !== false, realHint: modeInfo?.realReason || undefined }}
           theme={{ value: theme === "system" ? "auto" : theme, onChange: (t) => setTheme(t === "auto" ? "system" : t) }}
           fontSize={{ value: fontStep, onChange: setFontStep }}
@@ -75,10 +71,13 @@ function Shell() {
           help={{ onClick: () => setHelpOpen(true), title: "What this lab is, and what is simulated" }}
           version={modeInfo?.version || null}
           onReset={gw.reset}
+          shelf
+          extra={<VerifyMark id="aggregate-entitlement-lab" />}
         >
-          <ShelfLink />
-          <VerifyMark id="aggregate-entitlement-lab" />
-        </TopMenu>
+          <nav className="shell-nav final-top-menu__nav" aria-label="Pages">
+            {PAGES.map(([id, label]) => <a key={id} href={`#${id}`} aria-current={page === id ? "page" : undefined} onClick={(e) => { e.preventDefault(); setPage(id); }}>{label}</a>)}
+          </nav>
+        </FinalTopMenu>
       </header>
       <main className="page" id="main" tabIndex={-1}>
         <ReleaseBanner source={source} />
@@ -89,6 +88,7 @@ function Shell() {
         {page === "limits" && <Limits />}
       </main>
       <TalkTrackDialog isOpen={talkOpen} onClose={() => setTalkOpen(false)} talk={pageTalkSteps()} />
+      <ModeModal mode={modeInfo ? source : null} storageKey="aggregate-entitlement-mode" lines={{ mock: "Mock simulates entitlement decisions in this process. Per-tool filtering is UNVERIFIED on our tenant; real gateway claims stay on the page.", real: "Real measures your gateway with your agent keys. Per-tool filtering by caller is UNVERIFIED on our tenant." }} />
       <HelpDialog isOpen={helpOpen} onClose={() => setHelpOpen(false)} sections={HELP_SECTIONS} docsUrl="https://github.com/curtismu7/aggregate-entitlement-LAB#readme" />
 
     </>

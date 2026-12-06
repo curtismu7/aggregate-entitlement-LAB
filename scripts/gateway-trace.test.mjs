@@ -15,8 +15,14 @@ const sha = (p) => crypto.createHash('sha256').update(fs.readFileSync(path.join(
 const pins = fs.readFileSync(path.join(root, WEB, 'gateway-trace.sha256'), 'utf8').split('\n').filter((l) => /^[0-9a-f]{64}\s/.test(l)).map((l) => l.split(/\s+/));
 
 test('every vendored gateway-trace file matches its pinned sha256, and all four are pinned', () => {
-  assert.deepEqual(pins.map(([, f]) => f).sort(), Object.keys(WHERE).sort());
-  for (const [hash, file] of pins) assert.equal(sha(`${WHERE[file]}/${file}`), hash, `${file} differs from gateway-trace.sha256 (hand-edited, or re-vendored without re-pinning)`);
+  // The carried pin follows the package-authored re-pin command from WEB:
+  // its core entry reaches server/src relative to that directory.
+  const CORE = '../../../server/src/gatewayTrace.js';
+  assert.deepEqual(pins.map(([, f]) => f).sort(), [...Object.keys(WHERE).filter((f) => f !== 'gatewayTrace.js'), CORE].sort());
+  for (const [hash, file] of pins) {
+    const target = file === CORE ? 'server/src/gatewayTrace.js' : `${WHERE[file]}/${file}`;
+    assert.equal(sha(target), hash, `${file} differs from gateway-trace.sha256 (hand-edited, or re-vendored without re-pinning)`);
+  }
 });
 
 test('the shared trace builder is vendored as server/src/gatewayTrace.js (the lab has no trace.js, so there is nothing to confuse it with)', () => {
